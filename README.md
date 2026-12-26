@@ -19,7 +19,9 @@ mv "build/Copy Speed.app" /Applications/
 
 ## Use
 
-Open Copy Speed and copy something in Finder. The window stays on top of the others, and closing it quits the app without stopping the copy.
+Open Copy Speed and copy something in Finder. Closing the window quits the app without stopping the copy.
+
+The window stays on top of the others. To turn that off, untick **Keep on top** in its title bar or press ⌘T.
 
 Drag the edges to resize the window. The graph grows with it, and the size is kept for next time.
 

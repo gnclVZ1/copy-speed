@@ -296,9 +296,16 @@ struct MainView: View {
     }
 }
 
+struct KeepOnTopToggle: View {
+    @AppStorage("keepOnTop") private var on = true
+    var body: some View {
+        Toggle("Keep on top", isOn: $on).toggleStyle(.checkbox).controlSize(.small).padding(.trailing, 12)
+    }
+}
+
 // MARK: - App
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     let monitor = Monitor()
     let arguments = CommandLine.arguments
     var window: NSWindow!
@@ -307,6 +314,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if arguments.contains("--log") { return log() }
 
         let menu = NSMenu(), item = NSMenuItem(), sub = NSMenu()
+        sub.addItem(withTitle: "Keep on Top", action: #selector(toggleKeepOnTop), keyEquivalent: "t")
+        sub.addItem(.separator())
         sub.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         sub.addItem(withTitle: "Quit Copy Speed", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.submenu = sub; menu.addItem(item); NSApp.mainMenu = menu
@@ -317,8 +326,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.setContentSize(NSSize(width: 360, height: 300))
         window.title = "Copy Speed"
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-        window.level = .floating
-        window.collectionBehavior = [.canJoinAllSpaces]
+        let toggle = NSTitlebarAccessoryViewController()
+        toggle.layoutAttribute = .trailing
+        toggle.view = NSHostingView(rootView: KeepOnTopToggle())
+        toggle.view.frame.size = toggle.view.fittingSize
+        window.addTitlebarAccessoryViewController(toggle)
+        UserDefaults.standard.register(defaults: ["keepOnTop": true])
+        NotificationCenter.default.addObserver(self, selector: #selector(applyKeepOnTop), name: UserDefaults.didChangeNotification, object: nil)
+        applyKeepOnTop()
         window.center()
         if let i = arguments.firstIndex(of: "--snapshot"), i + 1 < arguments.count { return snapshot(to: arguments[i + 1]) }
         window.setFrameAutosaveName("main")
@@ -328,6 +343,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
+
+    private var keepOnTop: Bool { UserDefaults.standard.bool(forKey: "keepOnTop") }
+
+    @objc private func toggleKeepOnTop() { UserDefaults.standard.set(!keepOnTop, forKey: "keepOnTop") }
+
+    /// On top, the window also follows you to every desktop. Otherwise it behaves like any other window.
+    @objc private func applyKeepOnTop() {
+        DispatchQueue.main.async { [self] in
+            window.level = keepOnTop ? .floating : .normal
+            window.collectionBehavior = keepOnTop ? [.canJoinAllSpaces] : []
+        }
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(toggleKeepOnTop) { item.state = keepOnTop ? .on : .off }
+        return true
+    }
 
     /// `--log`: no window, prints one line per copy every second.
     private func log() {
