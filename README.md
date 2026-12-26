@@ -21,6 +21,8 @@ mv "build/Copy Speed.app" /Applications/
 
 Open Copy Speed and copy something in Finder. The window stays on top of the others, and closing it quits the app without stopping the copy.
 
+Drag the edges to resize the window. The graph grows with it, and the size is kept for next time.
+
 To open it from Finder, hold ⌘ and drag the app from Applications to the toolbar of a Finder window.
 
 To get the numbers in the terminal instead:

@@ -247,7 +247,7 @@ struct CopyView: View {
             case .active:
                 Text(copy.meter.speed(over: 4).map(Format.speed) ?? "Measuring…")
                     .font(.system(size: 38, weight: .semibold)).monospacedDigit()
-                Graph(values: copy.history).frame(height: 44)
+                Graph(values: copy.history).frame(minHeight: 44, maxHeight: .infinity)
             case .done:
                 Label("Done", systemImage: "checkmark.circle.fill").font(.title2).foregroundStyle(.green)
             case .interrupted:
@@ -277,6 +277,7 @@ struct MainView: View {
                 }
             }
             ForEach(monitor.copies) { CopyView(copy: $0, tick: monitor.tick) }
+            if !monitor.copies.contains(where: { $0.state == .active }) { Spacer(minLength: 0) }
             if !monitor.drives.isEmpty {
                 Divider()
                 ForEach(monitor.drives) { d in
@@ -291,8 +292,7 @@ struct MainView: View {
             }
         }
         .padding(20)
-        .frame(width: 360, alignment: .leading)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(minWidth: 300, idealWidth: 360, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
@@ -312,10 +312,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.submenu = sub; menu.addItem(item); NSApp.mainMenu = menu
 
         let c = NSHostingController(rootView: MainView(monitor: monitor))
-        c.sizingOptions = .preferredContentSize
+        c.sizingOptions = .minSize
         window = NSWindow(contentViewController: c)
+        window.setContentSize(NSSize(width: 360, height: 300))
         window.title = "Copy Speed"
-        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         window.level = .floating
         window.collectionBehavior = [.canJoinAllSpaces]
         window.center()
