@@ -1,6 +1,6 @@
 # Copy Speed
 
-A small macOS window that shows how fast Finder is copying: speed, progress and time left.
+A small macOS window that shows how fast Finder is copying: current and average speed, progress and time left.
 
 <img src="screenshot.png" width="360" alt="Copy Speed showing a copy to a USB drive at 109 MB/s, 29% done, about 5 minutes left">
 
@@ -37,7 +37,8 @@ To get the numbers in the terminal instead:
 
 - **Copies:** Finder publishes each copy as an `NSProgress` on the destination folder. The app subscribes to external drives, the usual home folders and any folder where something changes.
 - **Drives:** the read and write speed at the bottom comes from the disk's own byte counters in IOKit.
-- The speed is an average of the last 4 seconds, and the time left uses the last minute.
+- The large number is the speed over the last 4 seconds, and the time left uses the last minute.
+- The average covers the time since the app first saw the copy, so open it before a copy starts to get the average for all of it.
 
 ## Limits
 

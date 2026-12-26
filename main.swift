@@ -62,6 +62,8 @@ final class Copy: Identifiable {
     var completed = 0.0, total = 0.0
     var meter = Meter()
     var history: [Double] = []
+    private var first: (t: Double, b: Double)?
+    private var lastUpdate = 0.0
 
     init(id: String, progress: Progress, folder: String) {
         self.id = id; self.progress = progress; self.folder = folder
@@ -94,7 +96,15 @@ final class Copy: Identifiable {
         total = number("NSProgressByteTotalCountKey") ?? Double(progress.totalUnitCount)
         completed = number("NSProgressByteCompletedCountKey") ?? Double(progress.completedUnitCount)
         meter.add(completed, at: t)
+        if first == nil { first = (t, completed) }
+        lastUpdate = t
         if let v = meter.speed(over: 4) { history.append(v); history = Array(history.suffix(120)) }
+    }
+
+    /// Since the app first saw the copy, which may be after it started.
+    var averageSpeed: Double? {
+        guard let first, lastUpdate - first.t >= 1.5 else { return nil }
+        return (completed - first.b) / (lastUpdate - first.t)
     }
 
     var fraction: Double { total > 0 ? min(1, completed / total) : 0 }
@@ -259,9 +269,13 @@ struct CopyView: View {
                 Spacer()
                 Text("\(Int(copy.fraction * 100))%")
             }.monospacedDigit()
-            if copy.state == .active {
-                Text(copy.secondsLeft.map(Format.timeLeft) ?? "Working out the time left…").foregroundStyle(.secondary)
-            }
+            HStack {
+                if copy.state == .active { Text(copy.secondsLeft.map(Format.timeLeft) ?? "Working out time…") }
+                Spacer()
+                if let v = copy.averageSpeed {
+                    Text("Average \(Format.speed(v))").monospacedDigit().help("Average since Copy Speed first saw this copy")
+                }
+            }.foregroundStyle(.secondary).lineLimit(1)
         }
     }
 }
@@ -292,7 +306,7 @@ struct MainView: View {
             }
         }
         .padding(20)
-        .frame(minWidth: 300, idealWidth: 360, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(minWidth: 320, idealWidth: 360, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
@@ -368,7 +382,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let t = Timer(timeInterval: 1, repeats: true) { [self] _ in
             for c in monitor.copies {
                 let speed = c.meter.speed(over: 4).map(Format.speed) ?? "-"
-                print("\(c.name)\t\(c.destination)\t\(c.state)\t\(Int(c.completed))/\(Int(c.total))\t\(speed)\t\(c.secondsLeft.map(Format.timeLeft) ?? "-")")
+                let average = c.averageSpeed.map(Format.speed) ?? "-"
+                print("\(c.name)\t\(c.destination)\t\(c.state)\t\(Int(c.completed))/\(Int(c.total))\t\(speed)\taverage \(average)\t\(c.secondsLeft.map(Format.timeLeft) ?? "-")")
             }
         }
         RunLoop.main.add(t, forMode: .common)
