@@ -243,34 +243,43 @@ struct Graph: View {
     }
 }
 
+/// How much of each copy is shown. The window picks the most that fits its height.
+enum Detail { case full, noGraph, compact }
+
 struct CopyView: View {
     let copy: Copy
     let tick: Int
+    let detail: Detail
+
+    private var speed: String { copy.meter.speed(over: 4).map(Format.speed) ?? "Measuring…" }
+    private var amount: String { "\(Format.size(copy.completed)) of \(Format.size(copy.total))" }
+    private var timeLeft: String { copy.secondsLeft.map(Format.timeLeft) ?? "Working out time…" }
+
     var body: some View {
+        if detail == .compact { compact } else { large }
+    }
+
+    private var large: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(copy.name).font(.headline).lineLimit(1).truncationMode(.middle).help(copy.name)
                 Text(copy.state == .active ? "\(copy.verb) to \(copy.destination)" : "To \(copy.destination)")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             }
-            switch copy.state {
-            case .active:
-                Text(copy.meter.speed(over: 4).map(Format.speed) ?? "Measuring…")
-                    .font(.system(size: 38, weight: .semibold)).monospacedDigit()
-                Graph(values: copy.history).frame(minHeight: 44, maxHeight: .infinity)
-            case .done:
-                Label("Done", systemImage: "checkmark.circle.fill").font(.title2).foregroundStyle(.green)
-            case .interrupted:
-                Label("Interrupted", systemImage: "exclamationmark.triangle.fill").font(.title2).foregroundStyle(.orange)
+            if copy.state == .active {
+                Text(speed).font(.system(size: 38, weight: .semibold)).monospacedDigit().lineLimit(1)
+                if detail == .full { Graph(values: copy.history).frame(minHeight: 44, idealHeight: 44, maxHeight: .infinity) }
+            } else {
+                status.font(.title2)
             }
             ProgressView(value: copy.fraction)
             HStack {
-                Text("\(Format.size(copy.completed)) of \(Format.size(copy.total))")
+                Text(amount)
                 Spacer()
                 Text("\(Int(copy.fraction * 100))%")
-            }.monospacedDigit()
+            }.monospacedDigit().lineLimit(1)
             HStack {
-                if copy.state == .active { Text(copy.secondsLeft.map(Format.timeLeft) ?? "Working out time…") }
+                if copy.state == .active { Text(timeLeft) }
                 Spacer()
                 if let v = copy.averageSpeed {
                     Text("Average \(Format.speed(v))").monospacedDigit().help("Average since Copy Speed first saw this copy")
@@ -278,11 +287,45 @@ struct CopyView: View {
             }.foregroundStyle(.secondary).lineLimit(1)
         }
     }
+
+    private var compact: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(copy.name).lineLimit(1).truncationMode(.middle).help(copy.name)
+                Spacer()
+                if copy.state == .active { Text(speed).monospacedDigit().fixedSize() } else { status.fixedSize() }
+            }.font(.headline)
+            ProgressView(value: copy.fraction)
+            HStack {
+                Text(amount)
+                Spacer()
+                Text(copy.state == .active ? timeLeft : "\(Int(copy.fraction * 100))%")
+            }.font(.callout).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+        }
+    }
+
+    @ViewBuilder private var status: some View {
+        if copy.state == .done {
+            Label("Done", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+        } else {
+            Label("Interrupted", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        }
+    }
 }
 
 struct MainView: View {
     @ObservedObject var monitor: Monitor
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            content(.full)
+            content(.noGraph)
+            content(.compact)
+            ScrollView { content(.compact) }
+        }
+        .frame(minWidth: 320, idealWidth: 360, maxWidth: .infinity, minHeight: 100, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func content(_ detail: Detail) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             if monitor.copies.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
@@ -290,8 +333,8 @@ struct MainView: View {
                     Text("Copy a file in Finder and its speed shows up here.").foregroundStyle(.secondary)
                 }
             }
-            ForEach(monitor.copies) { CopyView(copy: $0, tick: monitor.tick) }
-            if !monitor.copies.contains(where: { $0.state == .active }) { Spacer(minLength: 0) }
+            ForEach(monitor.copies) { CopyView(copy: $0, tick: monitor.tick, detail: detail) }
+            if detail != .full || !monitor.copies.contains(where: { $0.state == .active }) { Spacer(minLength: 0) }
             if !monitor.drives.isEmpty {
                 Divider()
                 ForEach(monitor.drives) { d in
@@ -305,8 +348,7 @@ struct MainView: View {
                 }
             }
         }
-        .padding(20)
-        .frame(minWidth: 320, idealWidth: 360, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(detail == .compact ? 14 : 20)
     }
 }
 
@@ -337,7 +379,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let c = NSHostingController(rootView: MainView(monitor: monitor))
         c.sizingOptions = .minSize
         window = NSWindow(contentViewController: c)
-        window.setContentSize(NSSize(width: 360, height: 300))
+        window.setContentSize(NSSize(width: 360, height: 320))
         window.title = "Copy Speed"
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         let toggle = NSTitlebarAccessoryViewController()

@@ -23,7 +23,7 @@ Open Copy Speed and copy something in Finder. Closing the window quits the app w
 
 The window stays on top of the others. To turn that off, untick **Keep on top** in its title bar or press ⌘T.
 
-Drag the edges to resize the window. The graph grows with it, and the size is kept for next time.
+Drag the edges to resize the window. The graph grows with it, and in a short window it gives way to a compact view. The size is kept for next time.
 
 To open it from Finder, hold ⌘ and drag the app from Applications to the toolbar of a Finder window.
 
